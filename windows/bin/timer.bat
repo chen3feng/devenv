@@ -28,7 +28,7 @@ if %sec% lss 10 (set ss=0%sec%) else (set ss=%sec%)
 if %cc% lss 10 set cc=0%cc%
 
 if %hour% neq 0 (
-    echo %h%:%mm%:%ss%.%cc%s
+    echo %hour%:%mm%:%ss%.%cc%s
 ) else if %min% neq 0 (
     echo %min%:%ss%.%cc%s
 ) else (
