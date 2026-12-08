@@ -27,3 +27,8 @@ git config --global core.autocrlf false
 # auto-creating it on first push (requires Git >= 2.37).
 git config --global push.default current
 git config --global push.autoSetupRemote true
+
+# Per-remote commit identity, see ./identity-install. Nothing is configured
+# unless at least one is requested, so re-running install never invents one.
+# Usage: ./identity-install github.com 'Your Name' you@example.com
+echo "For a per-host commit identity run: $(cd "$(dirname "$0")" && pwd)/identity-install HOST NAME EMAIL"
