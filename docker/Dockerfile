@@ -7,12 +7,17 @@ FROM ubuntu
 ARG DEBIAN_FRONTEND=nointeractive
 ENV TZ=Asia/Shanghai
 
-RUN sed -i s@/archive.ubuntu.com/@/mirrors.cloud.tencent.com/@g /etc/apt/sources.list && \
+# After Ubuntu 24.04 (noble), /etc/apt/sources.list moved to
+# /etc/apt/sources.list.d/ubuntu.sources and uses deb822 format, so only
+# patch the old-style list when it exists.
+RUN if [ -f /etc/apt/sources.list ]; then \
+        sed -i s@/archive.ubuntu.com/@/mirrors.cloud.tencent.com/@g /etc/apt/sources.list; \
+    fi && \
     apt-get -y update && \
     apt-get install -y \
         zsh git git-lfs \
         m4 libtool ninja-build cmake \
-        python python3 gcc g++ nasm \
+        python-is-python3 gcc g++ nasm \
         clang clang-tidy clang-format \
         default-jdk golang \
         man zip zlib1g-dev lzip \
@@ -34,9 +39,13 @@ COPY .vimrc /root/.vimrc
 
 CMD ["/bin/bash"]
 
-RUN curl https://bootstrap.pypa.io/get-pip.py -o get-pip.py && python get-pip.py && \
-    pip install coverage
+RUN apt-get install -y \
+        python3-pip
 
-RUN pip install pex
+# Ubuntu enables PEP 668 for the system Python, so pip needs
+# --break-system-packages (or a venv) to install into it. A dev container
+# wants a system-wide CLI, so opt out explicitly instead of silently failing.
+RUN pip install --break-system-packages coverage
+RUN pip install --break-system-packages pex
 RUN apt-get install -y maven scala
 RUN apt-get install -y gdb
