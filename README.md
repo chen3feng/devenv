@@ -148,7 +148,7 @@ Windows 上使用 XShell 时，如果不能输入 <kbd>Shift</kbd>-<kbd>←</kbd
 | --- | --- |
 | [bin/](bin) | 辅助工具，初始化 shell 后自动纳入 `PATH` |
 | [docker/](docker) | 基于 Docker 的 Linux 开发环境，方便在 Mac/Windows 下进行 Linux 开发 |
-| [git/](git) | Git hooks 和安装脚本 |
+| [git/](git) | Git hooks 和安装脚本，以及按 remote URL 自动切换 commit 身份的 [identity-install](git/identity-install) |
 | [shell/](shell) | Shell 辅助函数和脚本，详见 [shell/README.md](shell/README.md) |
 | [vs/](vs) | Visual Studio 相关配置 |
 | [vscode/](vscode) | VS Code 远程开发相关配置 |

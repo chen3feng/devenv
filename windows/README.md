@@ -59,17 +59,6 @@ C:\Work\code\devenv\windows\cd-wrapper.bat
 ...
 ```
 
-带参数列出匹配的文件：
-
-```console
-C:\Work\code\devenv>lsr *.bat
-C:\Work\code\devenv\install.bat
-C:\Work\code\devenv\git\install.bat
-C:\Work\code\devenv\windows\autorun.bat
-C:\Work\code\devenv\windows\cd-wrapper.bat
-...
-```
-
 通配符可以有目录前缀：
 
 ```console

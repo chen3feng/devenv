@@ -15,6 +15,16 @@ get_physical_cores() {
   fi
 }
 
+# Print quota/period as a core count in %g form.
+# Uses bc when available (preserves historical output), falls back to awk.
+quota_cores() {
+    if command -v bc >/dev/null 2>&1; then
+        echo "scale=2; $1 / $2" | bc | awk '{printf "%g", $0}'
+    else
+        awk -v q="$1" -v p="$2" 'BEGIN { printf "%g", q / p }'
+    fi
+}
+
 # Number of CPU Quota in containerized environments
 # Returns the CPU limit in cores or "unlimited" if no limit is set
 get_cpu_quota() {
@@ -27,7 +37,7 @@ get_cpu_quota() {
         if [ -f "$cpu_max_file" ]; then
             read quota period < "$cpu_max_file"
             if [ "$quota" != "max" ]; then
-                cpu_limit=$(echo "scale=2; $quota / $period" | bc | awk '{printf "%g", $0}')
+                cpu_limit=$(quota_cores "$quota" "$period")
             fi
         fi
     else
@@ -38,7 +48,7 @@ get_cpu_quota() {
             quota=$(cat "$quota_file")
             period=$(cat "$period_file")
             if [ "$quota" -gt 0 ] 2>/dev/null; then
-                cpu_limit=$(echo "scale=2; $quota / $period" | bc | awk '{printf "%g", $0}')
+                cpu_limit=$(quota_cores "$quota" "$period")
             fi
         fi
     fi
@@ -60,7 +70,7 @@ get_cgroup_version() {
     fi
 }
 
-if [[ $# -eq 0 ]]; then
+if [ $# -eq 0 ]; then
     echo "logical=$(nproc) physical=$(get_physical_cores) cgroup=$(get_cgroup_version) quota=$(get_cpu_quota)"
 else
     case "$1" in

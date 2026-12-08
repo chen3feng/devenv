@@ -1,0 +1,117 @@
+#!/bin/bash
+#
+# Configure a per-host Git identity, so that repositories on one host are
+# committed with one account while everything else keeps the global identity.
+# This prevents an agent (or a tired human) from committing with the wrong
+# address -- e.g. inheriting a work email on a personal repo, or falling back
+# to the noreply@ address an agent invented.
+#
+# Usage:
+#   identity-install HOST NAME EMAIL
+#
+# Examples:
+#   identity-install github.com 'CHEN Feng' chen3feng@gmail.com
+#   identity-install gitlab.com 'CHEN Feng' chen3feng@gmail.com
+#
+# The rule is keyed on the *remote URL*, not the directory, so it follows the
+# repository wherever it is cloned. An explicit user.email in a repository's own
+# .git/config still wins, and the global user.* values are left untouched.
+# Re-running is idempotent.
+#
+# How it works: includeIf "hasconfig:remote.*.url:" (Git >= 2.36) pulls in a
+# snippet whenever any remote URL matches. Git matches that pattern with
+# urlmatch wildmatch semantics, where '*' does not cross '/'. A single '**'
+# after a scheme pattern is fine (it is a whole path segment), but scp-like
+# URLs need one '*' per owned path level, so several patterns are emitted to
+# cover repo, group/repo and group/sub/repo layouts.
+#
+# Limitation: a repository with no remote configured yet falls back to the
+# global identity until its origin is added.
+
+set -e
+
+usage() {
+    sed -n '2,30p' "$0" | sed 's/^# \{0,1\}//'
+    exit "${1:-0}"
+}
+
+case "${1:-}" in
+    -h|--help) usage 0 ;;
+esac
+
+if [[ $# -ne 3 ]]; then
+    echo "usage: $(basename "$0") HOST NAME EMAIL" >&2
+    echo "Run with --help for details." >&2
+    exit 1
+fi
+
+host=$1
+name=$2
+email=$3
+
+if [[ $host == *://* || $host == *@* || $host == */* ]]; then
+    echo "HOST should be a bare host name like github.com, got '$host'" >&2
+    exit 1
+fi
+if [[ -z $name || $email != *@* ]]; then
+    echo "invalid NAME/EMAIL: '$name' <'$email'>" >&2
+    exit 1
+fi
+
+# Patterns for every URL form Git accepts for this host. scp-like URLs grow one
+# '*' per path level, so emit the common depths explicitly.
+patterns=(
+    "https://${host}/**"
+    "ssh://git@${host}/**"
+    "git://${host}/**"
+    "git@${host}:*/*"
+    "git@${host}:*/*/*"
+    "git@${host}:*/*/*/*"
+)
+
+snippet_dir="$HOME/.config/devenv/identity"
+snippet="$snippet_dir/${host}.inc"
+gitconfig="$HOME/.gitconfig"
+
+mkdir -p "$snippet_dir"
+cat > "$snippet" <<EOF
+# Managed by devenv/git/identity-install for ${host}. Edit via that script.
+[user]
+	name = ${name}
+	email = ${email}
+EOF
+
+begin="# ###devenv-identity ${host}###"
+end="# ###devenv-identity-end ${host}###"
+
+tmp=$(mktemp)
+trap 'rm -f "$tmp"' EXIT
+{
+    if [[ -f $gitconfig ]]; then
+        # Drop a previously managed block for this host.
+        awk -v b="$begin" -v e="$end" '
+            $0 == b { skip = 1; next }
+            $0 == e { skip = 0; next }
+            !skip { print }
+        ' "$gitconfig"
+    fi
+    echo "$begin"
+    for p in "${patterns[@]}"; do
+        printf '[includeIf "hasconfig:remote.*.url:%s"]\n\tpath = ~/.config/devenv/identity/%s.inc\n' "$p" "$host"
+    done
+    echo "$end"
+} > "$tmp"
+
+# Only write when the content actually changes, to keep mtimes and diffs quiet.
+if [[ -f $gitconfig ]] && cmp -s "$tmp" "$gitconfig"; then
+    echo "Identity for ${host} is already configured: ${name} <${email}>"
+else
+    cat "$tmp" > "$gitconfig"
+    echo "Configured identity for ${host}: ${name} <${email}>"
+    for p in "${patterns[@]}"; do echo "  match: $p"; done
+fi
+
+# Show the effective identity for the current directory as a sanity check.
+if git rev-parse --git-dir >/dev/null 2>&1; then
+    echo "  effective here: $(git config user.name) <$(git config user.email)>"
+fi
